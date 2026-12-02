@@ -165,6 +165,9 @@ var readings := {}
 var reading: TapReader.Reading
 ## The dial in the middle and the drum pads in the corners.
 var dial: RhythmDial
+## Whether the dial repeats its face inside itself ([RhythmDial]); the corner
+## menu ([GameMenu]) turns it on and off.
+var tunnel := false
 
 var _rng := RandomNumberGenerator.new()
 var _grid := 12
@@ -202,6 +205,18 @@ var _band: Band
 ## What the corner menu ([GameMenu]) tells a player to do here.
 func hint() -> String:
 	return "Play a rhythm to strengthen that group."
+
+
+## Turn the dial's tunnel on or off: the corner menu's tunnel button.
+func toggle_tunnel() -> void:
+	tunnel = not tunnel
+	if dial != null:
+		dial.queue_redraw()
+
+
+## What the corner menu's tunnel button says.
+func tunnel_label() -> String:
+	return "tunnel: on" if tunnel else "tunnel: off"
 
 
 ## The mix rows the corner menu ([GameMenu]) shows here, over the band's.

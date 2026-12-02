@@ -129,6 +129,29 @@ func test_the_panel_shows_the_hint_of_the_level_playing() -> void:
 	assert_false(_hint_label().visible, "A level with no hint shows none")
 
 
+func test_the_tunnel_button_shows_only_over_the_rhythm_level_and_turns_it_on() -> void:
+	_menu().open()
+	assert_false(_button("Tunnel").visible, "No level, no tunnel")
+	var spout: Node = load("res://features/levels/spout/spout_level.gd").new()
+	autofree(spout)
+	_menu().level = spout
+	assert_false(_button("Tunnel").visible, "The spout has no tunnel")
+
+	var rhythm: BoidsLevel = load("res://features/levels/boids/boids_level.gd").new()
+	autofree(rhythm)
+	_menu().level = rhythm
+	assert_true(_button("Tunnel").visible)
+	assert_eq(_button("Tunnel").focus_mode, Control.FOCUS_NONE, "Never steals the pad's focus")
+	assert_false(rhythm.tunnel, "Off until turned on")
+	assert_eq(_button("Tunnel").text, "tunnel: off")
+	_button("Tunnel").pressed.emit()
+	assert_true(rhythm.tunnel)
+	assert_eq(_button("Tunnel").text, "tunnel: on")
+	_button("Tunnel").pressed.emit()
+	assert_false(rhythm.tunnel)
+	assert_eq(_button("Tunnel").text, "tunnel: off")
+
+
 func test_a_player_sees_no_hud_text_over_the_level() -> void:
 	DevTools.forced = false
 	var level: BoidsLevel = BOIDS_SCENE.instantiate()

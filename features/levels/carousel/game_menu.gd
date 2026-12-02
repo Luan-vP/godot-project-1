@@ -11,7 +11,11 @@ extends CanvasLayer
 ## ([MixPanel]) and the swing ([SwingPanel]). [SharedLayers] keeps one, so it stays put while
 ## levels slide under it; the carousel tells it which level has arrived.
 ##
-## The panel follows the level: its hint, and a mix of only what the level
+## A level with flags of its own shows a button for them: the rhythm level's
+## tunnel ([member BoidsLevel.tunnel]), read through its
+## [code]toggle_tunnel()[/code] and [code]tunnel_label()[/code] methods.
+##
+## The panel follows the level: its hint, its flags, and a mix of only what the level
 ## plays ([method MixPanel.rows_for]): the band everywhere, the duck solo and
 ## its delay over the spout, the rhythm voices over the flocks.
 ##
@@ -37,12 +41,14 @@ var level: Node:
 	set(value):
 		level = value
 		_refresh_hint()
+		_refresh_tunnel()
 		_refresh_mix()
 
 var _corner: VBoxContainer
 var _menu_button: Button
 var _panel: PanelContainer
 var _hint: Label
+var _tunnel: Button
 var _mix: MixPanel
 var _swing: SwingPanel
 
@@ -98,6 +104,9 @@ func _ready() -> void:
 
 	column.add_child(_button("NextSong", "next song ▸", next_song))
 
+	_tunnel = _button("Tunnel", "", toggle_tunnel)
+	column.add_child(_tunnel)
+
 	# Folded, so the panel opens on the buttons; each unfolds on a tap.
 	_swing = SwingPanel.new()
 	_swing.name = "SwingPanel"
@@ -105,6 +114,7 @@ func _ready() -> void:
 	_swing.set_collapsed(true)
 
 	_refresh_hint()
+	_refresh_tunnel()
 	_refresh_mix()
 	_fit()
 	get_viewport().size_changed.connect(_fit)
@@ -192,6 +202,19 @@ func next_song() -> void:
 		band.next_song()
 
 
+## Turn the level's tunnel on or off, where it has one.
+func toggle_tunnel() -> void:
+	if not has_tunnel(level):
+		return
+	level.call("toggle_tunnel")
+	_refresh_tunnel()
+
+
+## Whether [param node] has a tunnel the menu can turn on and off.
+static func has_tunnel(node: Node) -> bool:
+	return node != null and is_instance_valid(node) and node.has_method("toggle_tunnel")
+
+
 func _button(button_name: String, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.name = button_name
@@ -207,6 +230,16 @@ func _refresh_hint() -> void:
 		return
 	_hint.text = hint_text()
 	_hint.visible = not _hint.text.is_empty()
+
+
+## The tunnel button: shown only over a level that has one, saying whether
+## it is on.
+func _refresh_tunnel() -> void:
+	if _tunnel == null:
+		return
+	_tunnel.visible = has_tunnel(level)
+	if _tunnel.visible:
+		_tunnel.text = str(level.call("tunnel_label"))
 
 
 ## The rows [member level] plays, in place of the mix there was: folded or
