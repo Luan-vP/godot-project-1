@@ -33,6 +33,17 @@ jobs:
         with:
           fetch-depth: 1
 
+      # .gitattributes routes *.png and audio through Git LFS, so every push
+      # runs git-lfs's pre-push hook, which first asks the LFS server about
+      # file locks. The Claude app token can push commits but is refused there
+      # ("Authentication required: You must have push access to verify
+      # locks"), so the bot's branches never reached GitHub (#35, #176). This
+      # repo doesn't use LFS locks, so skip that check.
+      - name: Skip LFS lock check on push
+        run: |
+          git config lfs.locksverify false
+          git config --global lfs.locksverify false
+
       - name: Run Claude Code
         id: claude
         uses: anthropics/claude-code-action@v1
