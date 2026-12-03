@@ -7,6 +7,8 @@ extends GutTest
 const Hosting := preload("res://tests/hosting.gd")
 const BOIDS_SCENE := preload("res://features/levels/boids/boids_level.tscn")
 const EYE_BAND_SCENE := preload("res://features/levels/secret_eyes/eye_band_demo.tscn")
+const SPOUT_SCRIPT := "res://features/levels/spout/spout_level.gd"
+const BOIDS_SCRIPT := "res://features/levels/boids/boids_level.gd"
 
 const LEVEL_HINTS := {
 	"res://features/levels/secret_eyes/eye_band_demo.gd":
@@ -118,7 +120,7 @@ func test_every_level_has_its_hint() -> void:
 
 func test_the_panel_shows_the_hint_of_the_level_playing() -> void:
 	assert_false(_hint_label().visible, "No level, no hint")
-	var level: Node = load("res://features/levels/spout/spout_level.gd").new()
+	var level: Node = load(SPOUT_SCRIPT).new()
 	autofree(level)
 	_menu().level = level
 	_menu().open()
@@ -127,6 +129,29 @@ func test_the_panel_shows_the_hint_of_the_level_playing() -> void:
 	_menu().level = Node.new()
 	autofree(_menu().level)
 	assert_false(_hint_label().visible, "A level with no hint shows none")
+
+
+func test_the_tunnel_button_shows_only_over_the_rhythm_level_and_turns_it_on() -> void:
+	_menu().open()
+	assert_false(_button("Tunnel").visible, "No level, no tunnel")
+	var spout: Node = load(SPOUT_SCRIPT).new()
+	autofree(spout)
+	_menu().level = spout
+	assert_false(_button("Tunnel").visible, "The spout has no tunnel")
+
+	var rhythm: BoidsLevel = load(BOIDS_SCRIPT).new()
+	autofree(rhythm)
+	_menu().level = rhythm
+	assert_true(_button("Tunnel").visible)
+	assert_eq(_button("Tunnel").focus_mode, Control.FOCUS_NONE, "Never steals the pad's focus")
+	assert_false(rhythm.tunnel, "Off until turned on")
+	assert_eq(_button("Tunnel").text, "tunnel: off")
+	_button("Tunnel").pressed.emit()
+	assert_true(rhythm.tunnel)
+	assert_eq(_button("Tunnel").text, "tunnel: on")
+	_button("Tunnel").pressed.emit()
+	assert_false(rhythm.tunnel)
+	assert_eq(_button("Tunnel").text, "tunnel: off")
 
 
 func test_a_player_sees_no_hud_text_over_the_level() -> void:
