@@ -45,7 +45,7 @@ const FLASH_SECONDS := 0.33
 ## smaller each is than the one round it, and how much dimmer.
 const TUNNEL_COPIES := 3
 const TUNNEL_SCALE := 0.6
-const TUNNEL_FALLOFF := 0.45
+const TUNNEL_FALLOFF := 0.3
 
 var level: BoidsLevel
 
