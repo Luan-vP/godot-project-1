@@ -23,11 +23,16 @@ func test_the_menus_mix_slider_sets_the_mix() -> void:
 	var before := AudioManager.get_mix_db(AudioManager.RHYTHM_BUS)
 	_menu().level = autofree(BOIDS.new())
 	var sliders := _mix_sliders()
-	assert_eq(sliders.size(), 2, "The band and the rhythm")
+	assert_eq(sliders.size(), 3, "The band, the rhythm and the drums")
 	var rhythm := sliders[1] as HSlider
 	rhythm.value = before - 3.0
 	assert_almost_eq(AudioManager.get_mix_db(AudioManager.RHYTHM_BUS), before - 3.0, 0.01)
 	AudioManager.set_mix_db(AudioManager.RHYTHM_BUS, before)
+	var drums_before := AudioManager.get_mix_db(AudioManager.DRUMS_BUS)
+	var drums := sliders[2] as HSlider
+	drums.value = drums_before - 3.0
+	assert_almost_eq(AudioManager.get_mix_db(AudioManager.DRUMS_BUS), drums_before - 3.0, 0.01)
+	AudioManager.set_mix_db(AudioManager.DRUMS_BUS, drums_before)
 
 
 func _mix_panel() -> MixPanel:
@@ -44,7 +49,7 @@ func test_the_mix_shows_only_what_the_level_plays() -> void:
 	var levels := [
 		[EYE_BAND, [band]],
 		[SPOUT, [band, AudioManager.SOLO_BUS, AudioManager.DELAY_BUS, MixPanel.DECAY]],
-		[BOIDS, [band, AudioManager.RHYTHM_BUS]],
+		[BOIDS, [band, AudioManager.RHYTHM_BUS, AudioManager.DRUMS_BUS]],
 	]
 	for pair: Array in levels:
 		var script: Script = pair[0]

@@ -63,16 +63,21 @@ const _ALL_BUSES: Array[String] = [MASTER_BUS, MUSIC_BUS, SFX_BUS]
 
 ## Sub-buses of Music, made in code at startup, one per kind of part so the
 ## mix can be set by ear (see [method set_mix_db]): the band's synths and
-## drums, the spout's duck solo, its delay ([PinEcho]), and the boids' rhythm
-## voices. Music's chorus and reverb still apply to all of them.
+## drums, the spout's duck solo, its delay ([PinEcho]), the boids' rhythm
+## voices, and the rhythm levels' drum pads. Music's chorus and reverb still
+## apply to all of them.
 const BAND_BUS := "Band"
 const SOLO_BUS := "Solo"
 const DELAY_BUS := "Delay"
 const RHYTHM_BUS := "Rhythm"
+const DRUMS_BUS := "Drums"
 ## Each mix bus's default level in dB. The solo and rhythm sit well above the
-## band, which gives way under them. The delay starts where its echoes played
+## band, which gives way under them. The drums start where they played when
+## they shared the rhythm's bus. The delay starts where its echoes played
 ## before it had a bus of its own.
-const MIX_DEFAULT_DB := {BAND_BUS: -6.0, SOLO_BUS: 9.0, DELAY_BUS: 0.0, RHYTHM_BUS: 9.0}
+const MIX_DEFAULT_DB := {
+	BAND_BUS: -6.0, SOLO_BUS: 9.0, DELAY_BUS: 0.0, RHYTHM_BUS: 9.0, DRUMS_BUS: 9.0
+}
 const MIX_MIN_DB := -36.0
 const MIX_MAX_DB := 18.0
 const _SETTINGS_SECTION := "audio"
@@ -572,8 +577,9 @@ func _build_mix_buses() -> void:
 
 
 ## Set a mix bus ([constant BAND_BUS], [constant SOLO_BUS],
-## [constant DELAY_BUS] or [constant RHYTHM_BUS]) to [param db], within [constant MIX_MIN_DB] and
-## [constant MIX_MAX_DB], and keep the choice.
+## [constant DELAY_BUS], [constant RHYTHM_BUS] or [constant DRUMS_BUS]) to
+## [param db], within [constant MIX_MIN_DB] and [constant MIX_MAX_DB], and keep
+## the choice.
 func set_mix_db(bus_name: String, db: float) -> void:
 	var index := AudioServer.get_bus_index(bus_name)
 	if index == -1 or not MIX_DEFAULT_DB.has(bus_name):

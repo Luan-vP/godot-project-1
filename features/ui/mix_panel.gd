@@ -18,6 +18,7 @@ const LABELS := {
 	AudioManager.DELAY_BUS: "delay",
 	DECAY: "decay",
 	AudioManager.RHYTHM_BUS: "rhythm",
+	AudioManager.DRUMS_BUS: "drums",
 }
 
 ## The rows shown: keys of [constant LABELS].

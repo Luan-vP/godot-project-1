@@ -136,6 +136,13 @@ const WAKE_RADIUS_MAX := 110.0
 const WAKE_PAINT := 0.04
 const LONER_COLOR := ArtPalette.LONER
 
+## With the tunnel on, the dial's hand stirs the water as it sweeps round:
+## [constant HAND_STIRS] pushes spaced along it, each lending the water
+## [constant HAND_GAIN] of what a creature moving as fast would, so the hand
+## swirls the wash a tenth as hard as the flocks do.
+const HAND_STIRS := 4
+const HAND_GAIN := 0.1
+
 ## The dial's radius, as a share of the screen's shorter side.
 const DIAL_REACH := 0.4
 ## How solid the dial is: the water shows through it.
@@ -175,6 +182,8 @@ var _sequencer: StepSequencer
 ## The band's clock the sequencer's grid clock was last made from.
 var _sequencer_clock: MusicClock
 var _last_beats := -1.0
+## Where the dial's hand was last frame, as a bar phase; -1 before it stirs.
+var _last_hand := -1.0
 ## Where the music is in the score: [member _last_beats] with the swing out.
 var _score_beats := 0.0
 ## Ghosts still waiting to play: x the score beats they land on, y the pad.
@@ -221,7 +230,7 @@ func tunnel_label() -> String:
 
 ## The mix rows the corner menu ([GameMenu]) shows here, over the band's.
 func mix_rows() -> Array[String]:
-	return [AudioManager.RHYTHM_BUS]
+	return [AudioManager.RHYTHM_BUS, AudioManager.DRUMS_BUS]
 
 
 func _ready() -> void:
@@ -633,7 +642,7 @@ func _build_audio() -> void:
 	# Three drums and their ghosts can land together.
 	for i in 10:
 		var player := AudioStreamPlayer.new()
-		player.bus = AudioManager.RHYTHM_BUS
+		player.bus = AudioManager.DRUMS_BUS
 		add_child(player)
 		_players.append(player)
 	# Plucks: quick attack, a short ring. Levels balance sine against the
@@ -762,8 +771,13 @@ func _stir(delta: float) -> void:
 	for bird in sim.birds:
 		if bird.flock != null:
 			flocked.append(bird)
+	var room := FluidSimulation.MAX_SPLATS
+	if tunnel:
+		room -= _stir_hand(delta)
+	else:
+		_last_hand = -1.0
 	var wakes := BirdWakes.gather(flocked, WAKE_CELL, _bird_color)
-	for i in mini(wakes.size(), FluidSimulation.MAX_SPLATS):
+	for i in mini(wakes.size(), room):
 		var wake := wakes[i]
 		var push := (wake.momentum * wake_gain()).limit_length(WAKE_MAX)
 		var radius := minf(WAKE_RADIUS * sqrt(float(wake.count)), WAKE_RADIUS_MAX)
@@ -773,6 +787,32 @@ func _stir(delta: float) -> void:
 		if share > 0.0:
 			var pigment := Color(wake.color / share, 1.0)
 			_fluid.add_paint(wake.position, pigment, WAKE_PAINT * wake.count * share, radius, delta)
+
+
+## Push the water along the dial's hand for [param delta] seconds, each point
+## as hard as a creature moving with it would at [constant HAND_GAIN] the
+## strength. Returns how many of the tank's stirrers it took.
+func _stir_hand(delta: float) -> int:
+	var phase := fposmod(heard_beats(), BEATS_PER_BAR) / BEATS_PER_BAR
+	var last := _last_hand
+	_last_hand = phase
+	if last < 0.0:
+		return 0
+	# Bar phases per second; the hand wraps from the end of the bar to the top.
+	var turn := fposmod(phase - last, 1.0) / delta
+	if turn <= 0.0 or turn > 4.0:
+		return 0
+	var rect := get_viewport_rect()
+	var centre := rect.get_center()
+	var outer := dial_radius(rect.size)
+	var along := Vector2.from_angle(-PI / 2.0 + phase * TAU)
+	var sweep := along.orthogonal() * -1.0
+	for i in HAND_STIRS:
+		var reach := outer * float(i + 1) / HAND_STIRS
+		var speed := reach * TAU * turn
+		var push := (sweep * speed * wake_gain() * HAND_GAIN).limit_length(WAKE_MAX)
+		_fluid.add_velocity_impulse(centre + along * reach, push, WAKE_RADIUS, delta)
+	return HAND_STIRS
 
 
 ## The colour a bird paints with: its flock's rhythm, or nothing for a loner.
