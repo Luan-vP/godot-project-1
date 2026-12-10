@@ -9,6 +9,12 @@ Select or the `‹ menu` button).
 Swipe along the bottom of the screen to change level: left for the next,
 right for the previous. A mouse drag works the same on a desktop.
 
+Two small arrows in the bottom corners ([`SwapArrows`](swap_arrows.gd)) hint
+at this. After 3 s with no taps they fade in; after 2 s more with no action
+they fade away, and come back only after the next tap and another quiet 3 s.
+While they show, tapping one changes level (left: previous, right: next), and
+the level under it never sees that tap. A carousel of one has no arrows.
+
 The flock holds variants (`FluidCarousel.VARIANTS`): the waterboatmen or the
 birds, 50:50. Each time the carousel arrives at that slot it picks one of the
 group, each as likely (`path_for`), so swiping round again may bring the

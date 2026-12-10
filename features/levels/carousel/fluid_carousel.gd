@@ -25,6 +25,10 @@ extends Node2D
 ## level under it still sees the touch. [method advance] and [method retreat]
 ## are public, so keys can be bound to them too.
 ##
+## Two arrows in the bottom corners ([SwapArrows]) hint at the swipe: they
+## fade in after a few seconds with no taps and fade away again soon after.
+## Tapping one while it shows changes level too. A carousel of one has none.
+##
 ## It never advances on its own unless [member dwell_seconds] is set.
 ##
 ## A slot can hold variants ([constant VARIANTS]): the flock is the
@@ -84,6 +88,7 @@ const NO_SWIPE := Vector2.INF
 var rng := RandomNumberGenerator.new()
 
 var _shared: SharedLayers
+var _arrows: SwapArrows
 var _timer: Timer
 var _current: Node2D
 var _index := 0
@@ -102,6 +107,14 @@ func _ready() -> void:
 	_timer.one_shot = true
 	_timer.timeout.connect(advance)
 	add_child(_timer)
+
+	# After the shared layers, so it is later in the tree than the levels
+	# and hears a press on an arrow before they do.
+	if level_paths.size() > 1:
+		_arrows = SwapArrows.new()
+		_arrows.name = "SwapArrows"
+		_arrows.stepped.connect(_go)
+		add_child(_arrows)
 
 	_current = _instance_level(0)
 	_shared.stage.add_child(_current)
@@ -186,6 +199,11 @@ func is_sliding() -> bool:
 
 func shared_layers() -> SharedLayers:
 	return _shared
+
+
+## The corner arrows, or null in a carousel of one.
+func swap_arrows() -> SwapArrows:
+	return _arrows
 
 
 ## Put [param level] [param x] pixels from where it sits at rest: the node
