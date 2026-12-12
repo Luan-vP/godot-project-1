@@ -55,6 +55,12 @@ A level does nothing for this, unless it wants the name somewhere else: one
 with a `prints_key_anywhere()` that returns true gets it at a random spot,
 wholly on the screen. The eye tank does.
 
+The host also keeps the constellations held out of the spout level
+(`SharedLayers.kept`, [`KeptConstellation`](kept_constellation.gd)), so
+they outlive the level they were taken in and wait for the eye tank to
+arrive. [`ConstellationSparkle`](constellation_sparkle.gd) is the sparkle
+both levels draw as one leaves, lands or is stamped.
+
 `host_of` is an ancestor walk, not a group lookup, so a level can never adopt
 a tank from a demo still being freed. With no host it reports an error and
 the level disables itself.

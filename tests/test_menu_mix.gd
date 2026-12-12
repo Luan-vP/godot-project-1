@@ -47,7 +47,7 @@ func test_the_mix_shows_only_what_the_level_plays() -> void:
 	var band := AudioManager.BAND_BUS
 	assert_eq(_mix_panel().rows, [band] as Array[String], "No level: the band alone")
 	var levels := [
-		[EYE_BAND, [band]],
+		[EYE_BAND, [band, AudioManager.SOLO_BUS]],
 		[SPOUT, [band, AudioManager.SOLO_BUS, AudioManager.DELAY_BUS, MixPanel.DECAY]],
 		[BOIDS, [band, AudioManager.RHYTHM_BUS, AudioManager.DRUMS_BUS]],
 	]

@@ -13,7 +13,9 @@ worth keeping.
 
 ## Controls
 
-Tap an eye to mute it, tap it again to bring it back. Drag to stir and paint, WASD to tilt, `Space` to jog, `C` to recalibrate,
+Tap an eye to mute it, tap it again to bring it back. Constellations sent
+over from the spout float here too: tap one to mute it, hold one to stamp it
+into the water (see [Kept constellations](#kept-constellations)). Drag to stir and paint, WASD to tilt, `Space` to jog, `C` to recalibrate,
 `R` to empty the tank, `B` to make everyone blink. On a device with sensors
 WASD and space give way to the real accelerometer with no code change.
 
@@ -70,6 +72,32 @@ This is a sketch of the idea in #9 — the music is the reward for an
 arrangement you hold against a drifting medium — using walls for edges, and with the rule inverted: here staying *off*
 the edge is what plays.
 
+## Kept constellations
+
+Hold a constellation in the spout level and it is sent here
+([the spout's README](../spout/README.md#the-bubbles)). The host keeps it
+([`SharedLayers.kept`](../carousel/shared_layers.gd), at most 8; one more
+stamps the oldest into the water), so it waits however long the carousel
+takes to come back round. [`KeptConstellations`](kept_constellations.gd)
+draws and plays them:
+
+- **Arriving.** One just taken flies in from the left edge, trailing light,
+  and lands with a burst of glints where it was taken on the screen.
+- **Playing.** On every bar it plays its phrase again, each star on the
+  sixteenth it was first played on, twinkling as it sounds, on the duck
+  solo's bus (so the corner menu here gains the `duck solo` slider). It
+  follows the band's key: every key move or new song since it was taken
+  moves it the nearest way to the new tonic.
+- **Floating.** It drifts a little with the current, with a soft pull to the
+  middle of the screen, and is kept on it.
+- **Tap to mute**, as an eye: it fades to grey, a grey ring stays round each
+  star, and it plays nothing until tapped again. An eye under the tap wins.
+- **Hold to stamp** (0.7 s, a ring filling round each star): it is printed
+  into the water as pigment, the way the spout prints its own, with a splash
+  and a burst of glints, and it is gone.
+
+They live only as long as the game runs: nothing is saved.
+
 ## Pieces
 
 Kept together because they only make sense as a set:
@@ -79,6 +107,7 @@ Kept together because they only make sense as a set:
 | `eye_band.gd` | `EyeBand` — one part of the music per eye, heard while it is clear of the walls. The music itself is [`Band`](../../../core/audio/band.gd)'s; this only decides which parts are wanted. |
 | `eye_band_songs.gd` | `EyeBandSongs` — the four songs the band picks from. |
 | `eye_band_demo.gd` | The level: the eyes over the host's tank, input, an `EyeBand` driving the host's band, rings round the eyes and a parts readout. |
+| `kept_constellations.gd` | `KeptConstellations` — the constellations sent over from the spout: drawn, played on every bar, muted on a tap, stamped into the water on a hold. |
 | `floaty_eye.gd` | `FloatyEye` — a [`FluidBody`](../../fluid/fluid_body.gd) with a face. |
 | `eye.gdshader` | The procedural eye look: squash-along-motion and gaze read off the fluid. |
 | `eye_band_demo.tscn` | The single-node scene entry point. |

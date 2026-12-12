@@ -75,6 +75,7 @@ already means "back to the menu".
 | `bubbles/bubble_emitter.gd` | `BubbleEmitter` — fires the bubbles, sticks them, plays and pops them on the sixteenth, and stirs the tank. |
 | `bubbles/bubble.gd` | `SpoutBubble` — one bubble: a rigid body drawn in vectors that snaps round a duck, pops, and pushes and paints the water. |
 | `bubbles/pin_echo.gd` | `PinEcho` — the delay: every note again a bar later, twice, drawn as a rising constellation that ends up in the water. |
+| `bubbles/constellation_grab.gd` | `ConstellationGrab` — hold a constellation in the air to send it to the eye tank. |
 | `debug_spout_emitter.gd` | `DebugSpoutEmitter` — the shell's stand-in: Space plucks. |
 
 The music is the host's [`Band`](../../../core/audio/band.gd) (see
@@ -207,6 +208,20 @@ carried a little by the current, each star twinkling as its echo sounds.
 After the second loop it is printed into the tank as pigment — dots and
 lines in the notes' colours — and the ghost fades over it, leaving the
 shape to swirl away with the water, the way the splash's logo does.
+
+**Hold a constellation to send it to the eyes**
+([`ConstellationGrab`](bubbles/constellation_grab.gd)). A press on a
+constellation in the air (one that has lifted off its bar: on a star, or
+near a line between two) is the grab's, not the spout's — it neither aims
+nor fires. The constellation stops rising and brightens, and a ring fills
+round each star; held still for 0.6 s, it is taken. Its stars flare, throw
+out a spray of glints and streak off the left edge, towards the eye tank
+([`ConstellationSparkle`](../carousel/constellation_sparkle.gd)), and the
+host keeps it ([`KeptConstellation`](../carousel/kept_constellation.gd)):
+swipe back to the eye tank and it is there, playing (see
+[the eye band](../secret_eyes/README.md#kept-constellations)). Its echoes
+still waiting sound as they would. Let go early or wander off it and it
+carries on rising as before.
 
 **The water.** The tank is the host's, the same water the eyes float in.
 The solve has no particles and no solid obstacles, so the level stirs it
