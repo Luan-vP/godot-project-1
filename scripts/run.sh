@@ -141,6 +141,16 @@ shaders_are_stale() {
 	return 1
 }
 
+# True when a script is newer than Godot's global class cache. The cache is
+# only rebuilt by an import, so a class_name added since the last one (pulled
+# from main, say) is unknown at run time and every script using it fails to
+# parse.
+class_cache_is_stale() {
+	local cache="$ROOT/.godot/global_script_class_cache.cfg"
+	[ ! -f "$cache" ] && return 0
+	[ -n "$(find "$ROOT" -path "$ROOT/.godot" -prune -o -name '*.gd' -newer "$cache" -print -quit)" ]
+}
+
 clear_compiled_shaders() {
 	rm -f "$IMPORTED"/*.glsl-*
 }
@@ -149,6 +159,9 @@ import_project() {
 	echo "Importing the project (compiling compute shaders needs a window, not --headless)..."
 	# Import exits non-zero on harmless warnings, so judge it by what it produced.
 	"$GODOT_BIN" --path "$ROOT" --import >/dev/null 2>&1 || true
+	# Godot leaves the class cache alone when nothing in it changed; mark it
+	# fresh so an edit that adds no class doesn't reimport on every run.
+	touch "$ROOT/.godot/global_script_class_cache.cfg"
 	local compiled expected
 	compiled="$(count_compiled_shaders)"
 	expected="$(count_shader_sources)"
@@ -210,7 +223,7 @@ elif [ -d "$IMPORTED" ] && shaders_are_stale; then
 	clear_compiled_shaders
 fi
 
-if [ ! -f "$ROOT/.godot/global_script_class_cache.cfg" ] \
+if class_cache_is_stale \
 	|| [ "$(count_compiled_shaders)" -lt "$(count_shader_sources)" ]; then
 	import_project
 fi
