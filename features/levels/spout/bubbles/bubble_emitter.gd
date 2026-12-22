@@ -27,6 +27,12 @@ extends SpoutEmitter
 ## Each bubble pushes a wake into the water and paints a trail as it goes,
 ## and splashes it when it strikes a pin or pops. None of this comes back:
 ## the current never moves a bubble.
+##
+## [b]Power-ups.[/b] Now and then one drifts across ([SpoutPowerups]), and a
+## bubble that hits it turns its effect on for a few bars: more bubbles a
+## shot ([method fire_shot]), ducks that spread to their neighbours
+## ([method _ripple_from]), ducks back every beat ([method tick_clock]), or
+## bubbles that bend towards the ducks ([method _pull_to_ducks]).
 
 ## Bubbles a bar at each step.
 const STEPS: Array[int] = [8, 12, 16, 20]
@@ -46,6 +52,19 @@ const MIN_STRENGTH := 0.25
 const RESTART_BARS := 0.25
 ## How far a stuck bubble's rim sits outside its duck, in pixels.
 const WRAP_MARGIN := 3.0
+
+## Bubbles fired together leave this far apart, in pixels and in angle.
+const SHOT_GAP := SpoutBubble.RADIUS * 2.0 + 2.0
+const SHOT_FAN := deg_to_rad(7.0)
+## How many neighbours a rippling duck spreads to, how far away they can be,
+## in pixels, and how strong they play against it.
+const RIPPLE_PINS := 2
+const RIPPLE_REACH := 130.0
+const RIPPLE_LEVEL := 0.7
+## How near a duck draws a bubble with the magnet on, in pixels, and how fast
+## it can turn it (radians/second).
+const MAGNET_REACH := 130.0
+const MAGNET_TURN := 9.0
 
 ## Physics layers: pins (from [PinField]), bubbles, the side walls.
 const BUBBLE_LAYER := 1 << 3
@@ -79,6 +98,8 @@ const STREAM_LIFT := 0.3
 var simulation: FluidSimulation
 ## The delay on every pin played, and its constellations.
 var echo: PinEcho
+## The power-ups drifting across, and which are on.
+var powerups: SpoutPowerups
 
 var _bubbles: Array[SpoutBubble] = []
 var _bubble_material := PhysicsMaterial.new()
@@ -93,6 +114,8 @@ var _strengths := {}
 ## Pins with a bubble stuck, in the order they stuck: the next sixteenth
 ## plays them all.
 var _waiting: Array[int] = []
+## Pins waiting because a neighbour rippled to them: they do not ripple on.
+var _rippled := {}
 ## Where the music was last frame, in bars; NAN until the first frame.
 var _clock_bars := NAN
 
@@ -111,6 +134,14 @@ func bind(level_node: Node, the_spout: Spout, the_pins: PinField) -> void:
 	echo.pins = pins
 	echo.fluid = simulation
 	add_child(echo)
+	powerups = SpoutPowerups.new()
+	powerups.name = "Powerups"
+	# Over the constellations, under the spout.
+	powerups.z_index = 16
+	powerups.spout = spout
+	powerups.bubble_mask = BUBBLE_LAYER
+	powerups.fluid = simulation
+	add_child(powerups)
 	start_flow()
 
 
@@ -129,7 +160,9 @@ func _physics_process(delta: float) -> void:
 		# nothing.
 		simulation.set_current_bias(DOWNWARD_LEAN)
 	for i in tick_flow():
-		fire()
+		fire_shot()
+	if powerups.is_active(SpoutPowerup.Kind.MAGNET):
+		_pull_to_ducks(delta)
 	if simulation != null:
 		if flow_step() >= 0:
 			_pour(delta)
@@ -138,8 +171,32 @@ func _physics_process(delta: float) -> void:
 	tick_clock(heard_bars())
 
 
-## Fire one bubble from the nozzle, with a haptic tick. Returns it.
-func fire() -> SpoutBubble:
+## Fire one shot: a bubble, or two or three side by side in a fan with a
+## power-up on.
+func fire_shot() -> void:
+	var count := powerups.bubbles_per_shot()
+	for i in count:
+		fire(i - (count - 1) * 0.5)
+
+
+## Fire one bubble from the nozzle, with a haptic tick, [param slot] places
+## off the middle of its shot. Returns it.
+func fire(slot: float = 0.0) -> SpoutBubble:
+	var bubble := _add_bubble()
+	var aim := spout.direction()
+	var dir := aim.rotated(slot * SHOT_FAN + _rng.randf_range(-SPREAD, SPREAD))
+	bubble.global_position = spout.muzzle_position() + aim.orthogonal() * -slot * SHOT_GAP
+	bubble.linear_velocity = dir * MUZZLE_SPEED
+	_fired += 1
+	var haptics: Haptics = level.get("haptics") if level != null else null
+	if haptics != null:
+		haptics.pulse(0.35 + 0.45 * flow_fraction(), 0.025)
+	return bubble
+
+
+## A new bubble in play, in the stream's colour; the oldest goes if there
+## are too many.
+func _add_bubble() -> SpoutBubble:
 	if _bubbles.size() >= MAX_BUBBLES:
 		_retire(_bubbles[0])
 	var bubble := SpoutBubble.new()
@@ -152,14 +209,7 @@ func fire() -> SpoutBubble:
 	bubble.z_index = 10
 	bubble.struck_pin.connect(_on_struck_pin)
 	add_child(bubble)
-	var dir := spout.direction().rotated(_rng.randf_range(-SPREAD, SPREAD))
-	bubble.global_position = spout.muzzle_position()
-	bubble.linear_velocity = dir * MUZZLE_SPEED
 	_bubbles.append(bubble)
-	_fired += 1
-	var haptics: Haptics = level.get("haptics") if level != null else null
-	if haptics != null:
-		haptics.pulse(0.35 + 0.45 * flow_fraction(), 0.025)
 	return bubble
 
 
@@ -179,7 +229,8 @@ static func heard_bars() -> float:
 ## Move the music on to [param now_bars] (bars from the start): a bar line
 ## crossed brings every popped pin back, then a sixteenth crossed plays
 ## every pin waiting. The bar comes first, so a pin played on a downbeat
-## stays gone that whole bar. Echoes due by then sound too.
+## stays gone that whole bar. Echoes due by then sound too. With quick ducks
+## on, popped pins come back on every beat instead.
 func tick_clock(now_bars: float) -> void:
 	if is_nan(_clock_bars) or now_bars < _clock_bars:
 		# A clock that jitters back a hair is not the music starting over.
@@ -187,9 +238,15 @@ func tick_clock(now_bars: float) -> void:
 			echo.reset()
 		_clock_bars = now_bars
 		return
-	if floori(now_bars) > floori(_clock_bars):
+	var quick := powerups.is_active(SpoutPowerup.Kind.QUICK)
+	var returns := AudioManager.get_music_clock().beats_per_bar if quick else 1
+	if floori(now_bars * returns) > floori(_clock_bars * returns):
 		pins.restore_all()
 	var due := SpoutFlow.due(_clock_bars, now_bars, sixteenths_per_bar())
+	var shared := level as SpoutLevel
+	if shared != null and shared.band != null:
+		powerups.key_root = shared.band.key_root()
+	powerups.tick(now_bars - _clock_bars, due > 0)
 	_clock_bars = now_bars
 	echo.tick(now_bars, sixteenths_per_bar())
 	if due > 0:
@@ -206,16 +263,22 @@ static func sixteenths_per_bar() -> int:
 func play_waiting() -> Array[int]:
 	var played := _waiting.duplicate()
 	_waiting.clear()
+	# Struck by a bubble, so they ripple on if the power-up is on: pin to strength.
+	var sources := {}
+	var level_each := chord_level(played.size()) if powerups.any_active() else 1.0
 	for pin in played:
 		var bubble: SpoutBubble = _stuck[pin]
 		var strength: float = _strengths[pin]
 		_stuck.erase(pin)
 		_strengths.erase(pin)
+		if not _rippled.erase(pin):
+			sources[pin] = strength
 		var centre := pins.to_global(pins.pin_position(pin))
-		if pins.hit(pin, strength):
+		var loudness := strength * level_each
+		if pins.hit(pin, loudness):
 			echo.record(
 				pins.note_for(pin),
-				strength,
+				loudness,
 				centre,
 				floori((0.0 if is_nan(_clock_bars) else _clock_bars) * sixteenths_per_bar()),
 				sixteenths_per_bar()
@@ -223,7 +286,65 @@ func play_waiting() -> Array[int]:
 		pins.pop(pin)
 		_played += 1
 		_pop(bubble, centre)
+	if powerups.is_active(SpoutPowerup.Kind.RIPPLE):
+		for pin in sources:
+			_ripple_from(pin, sources[pin])
 	return played
+
+
+## How loud each of [param count] pins sounds when they play together with a
+## power-up on: softer the more there are, so a crowd of ducks swells
+## without burying the band.
+static func chord_level(count: int) -> float:
+	return 1.0 / sqrt(maxf(1.0, count))
+
+
+## Spread [param pin], just played at [param strength], to its nearest free
+## neighbours: a bubble leaps to each, to play on the next sixteenth.
+func _ripple_from(pin: int, strength: float) -> void:
+	var from := pins.pin_position(pin)
+	var near: Array[int] = []
+	for other in pins.live_pins():
+		if not _stuck.has(other) and from.distance_to(pins.pin_position(other)) <= RIPPLE_REACH:
+			near.append(other)
+	near.sort_custom(
+		func(a: int, b: int) -> bool:
+			return (
+				from.distance_squared_to(pins.pin_position(a))
+				< from.distance_squared_to(pins.pin_position(b))
+			)
+	)
+	for other in near.slice(0, RIPPLE_PINS):
+		var bubble := _add_bubble()
+		bubble.global_position = pins.to_global(from)
+		if stick(bubble, other, strength * RIPPLE_LEVEL * FULL_STRENGTH_SPEED):
+			_rippled[other] = true
+
+
+## Turn every loose bubble towards the nearest free duck in reach. It keeps
+## its speed, so it still strikes as hard as it was fired.
+func _pull_to_ducks(delta: float) -> void:
+	var free: Array[Vector2] = []
+	for pin in pins.live_pins():
+		if not _stuck.has(pin):
+			free.append(pins.to_global(pins.pin_position(pin)))
+	var top := pins.to_global(pins.area.position).y - MAGNET_REACH
+	for bubble in _bubbles:
+		var at := bubble.global_position
+		if bubble.is_stuck() or at.y < top:
+			continue
+		var nearest := MAGNET_REACH * MAGNET_REACH
+		var target := Vector2.INF
+		for duck in free:
+			var distance := at.distance_squared_to(duck)
+			if distance < nearest:
+				nearest = distance
+				target = duck
+		if target == Vector2.INF:
+			continue
+		var turn := bubble.linear_velocity.angle_to(target - at)
+		var most := MAGNET_TURN * delta
+		bubble.linear_velocity = bubble.linear_velocity.rotated(clampf(turn, -most, most))
 
 
 ## Stick [param bubble] to [param pin], struck at [param closing_speed], if
@@ -332,6 +453,7 @@ func _retire(bubble: SpoutBubble) -> void:
 		_stuck.erase(bubble.stuck_to)
 		_strengths.erase(bubble.stuck_to)
 		_waiting.erase(bubble.stuck_to)
+		_rippled.erase(bubble.stuck_to)
 	_bubbles.erase(bubble)
 	bubble.queue_free()
 
