@@ -2,6 +2,9 @@
 # Run a level or demo straight from the command line.
 #
 #   scripts/run.sh                 list what can be run
+#   scripts/run.sh play            the game, fullscreen
+#   scripts/run.sh play -- --resolution 844x390
+#                                  in a phone-sized landscape window instead
 #   scripts/run.sh carousel        run the fluid carousel
 #   scripts/run.sh eyes --fresh    clear compiled shaders first, then run
 #   scripts/run.sh synth -- --resolution 1280x720
@@ -25,6 +28,8 @@ Usage: scripts/run.sh <name> [--fresh] [-- <godot args>]
 
   play       The game as every player sees it (run/main_scene): the splash,
              then the fluid carousel. Backspace goes to the demo menu.
+             Fullscreen, unless the Godot args set a window size or mode
+             (--resolution, --windowed, --maximized).
   splash     Just the splash: the logo printed in the tank and swirled away.
   menu       Click into any of the demos below; Backspace comes back.
   band       The eye tank as a band: each eye plays one part of a song
@@ -226,6 +231,17 @@ fi
 if class_cache_is_stale \
 	|| [ "$(count_compiled_shaders)" -lt "$(count_shader_sources)" ]; then
 	import_project
+fi
+
+# play opens fullscreen, as players see it, unless asked for a window.
+if [ "$name" = "play" ]; then
+	windowed=0
+	for arg in ${godot_args[@]+"${godot_args[@]}"}; do
+		case "$arg" in
+			--resolution | --windowed | -w | --maximized | -m | --fullscreen | -f) windowed=1 ;;
+		esac
+	done
+	[ "$windowed" -eq 0 ] && godot_args=(--fullscreen ${godot_args[@]+"${godot_args[@]}"})
 fi
 
 echo "Running $name ($scene) with $GODOT_BIN"
