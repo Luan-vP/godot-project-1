@@ -19,6 +19,8 @@ extends SpoutEmitter
 ## [b]The delay.[/b] Every pin played echoes ([PinEcho]): a bar later, as
 ## the popped pins come back, and a bar after that, while the bar's notes
 ## drift up over the pins as a constellation and are printed into the water.
+## Hold one while it is in the air and it is taken to the eye tank instead
+## ([ConstellationGrab]).
 ##
 ## [b]The water.[/b] The tank is the host's ([SharedLayers]). While the spout
 ## is open it pushes the water along its aim from the nozzle and paints into
@@ -79,6 +81,8 @@ const STREAM_LIFT := 0.3
 var simulation: FluidSimulation
 ## The delay on every pin played, and its constellations.
 var echo: PinEcho
+## Holding a constellation in the air sends it to the eye tank.
+var grab: ConstellationGrab
 
 var _bubbles: Array[SpoutBubble] = []
 var _bubble_material := PhysicsMaterial.new()
@@ -111,6 +115,11 @@ func bind(level_node: Node, the_spout: Spout, the_pins: PinField) -> void:
 	echo.pins = pins
 	echo.fluid = simulation
 	add_child(echo)
+	grab = ConstellationGrab.new()
+	grab.name = "Grab"
+	grab.echo = echo
+	grab.level = level_node as Node2D
+	add_child(grab)
 	start_flow()
 
 

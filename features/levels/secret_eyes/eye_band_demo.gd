@@ -13,6 +13,10 @@ extends Node2D
 ## part drops out at the next bar wherever it floats. Tap it again to bring it
 ## back ([method tap_at]).
 ##
+## Constellations held out of the spout level float here too
+## ([KeptConstellations]), playing their phrases on every bar. A tap mutes one
+## as it mutes an eye; a hold stamps it into the water, and it is gone.
+##
 ## Drag to stir and paint. Arrows tilt, space jogs, C recalibrates, R empties
 ## the tank, B makes everyone blink. On a phone WASD and space are replaced by
 ## the real accelerometer, with no change here — [MotionInput] picks the
@@ -92,11 +96,22 @@ var _key_shift := KeyShiftInput.new()
 var _tap_eye: FloatyEye
 var _tap_from := Vector2.ZERO
 var _tap_msec := 0
+## The constellations taken from the spout level, floating and playing here.
+var _kept: KeptConstellations
 
 
 ## What the corner menu ([GameMenu]) tells a player to do here.
 func hint() -> String:
-	return "Keep eyes off the edges to hear them play. Tap one to mute it."
+	var hint := "Keep eyes off the edges to hear them play. Tap one to mute it."
+	if _shared != null and not _shared.kept.is_empty():
+		hint += " Hold a constellation to stamp it into the water."
+	return hint
+
+
+## The mix rows the corner menu ([GameMenu]) shows here, over the band's: the
+## ducks' notes, which the constellations kept here play.
+func mix_rows() -> Array[String]:
+	return [AudioManager.SOLO_BUS]
 
 
 func _ready() -> void:
@@ -115,6 +130,11 @@ func _ready() -> void:
 	_overlay.z_index = 50
 	_overlay.draw.connect(_draw_rings)
 	add_child(_overlay)
+
+	_kept = KeptConstellations.new()
+	_kept.name = "KeptConstellations"
+	_kept.shared = _shared
+	add_child(_kept)
 
 	var layer := CanvasLayer.new()
 	_parts_label = UiTheme.label("", UiTheme.HUD)
@@ -238,6 +258,13 @@ func _watch_tap(event: InputEvent) -> void:
 		_tap_eye = eye_at(at)
 		_tap_from = at
 		_tap_msec = Time.get_ticks_msec()
+		if _tap_eye == null and not _menu_covers(at):
+			_kept.press(at)
+		return
+	# Normally [KeptConstellations] has already seen this release, before
+	# the GUI; this is for one delivered here alone.
+	if _kept.pressed() != null:
+		_kept.release(at)
 		return
 	var eye := _tap_eye
 	_tap_eye = null
@@ -248,6 +275,15 @@ func _watch_tap(event: InputEvent) -> void:
 	if Time.get_ticks_msec() - _tap_msec > TAP_SECONDS * 1000.0:
 		return
 	toggle_mute(eye)
+
+
+func _menu_covers(at: Vector2) -> bool:
+	return _shared != null and _shared.game_menu != null and _shared.game_menu.covers(at)
+
+
+## The constellations kept here.
+func kept_constellations() -> KeptConstellations:
+	return _kept
 
 
 ## Mute or unmute whatever eye is at [param at], in canvas units, as a tap
@@ -269,7 +305,7 @@ func toggle_mute(eye: FloatyEye) -> void:
 ## The eye with a part under [param at], in canvas units, the nearest if
 ## two overlap; null when there is none, or the corner menu is there.
 func eye_at(at: Vector2) -> FloatyEye:
-	if _shared != null and _shared.game_menu != null and _shared.game_menu.covers(at):
+	if _menu_covers(at):
 		return null
 	var best: FloatyEye
 	var best_distance := INF

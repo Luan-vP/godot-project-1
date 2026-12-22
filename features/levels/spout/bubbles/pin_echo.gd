@@ -19,6 +19,10 @@ extends Node2D
 ## water as pigment ([DyePrint]) and the ghost fades out over it, leaving the
 ## shape to swirl away with the tank.
 ##
+## A constellation in the air can be held and taken ([method phrase_at],
+## [method take]): [ConstellationGrab] lifts it out to the eye tank. While a
+## finger holds it, it stays still and is not printed.
+##
 ## [BubbleEmitter] owns one: it calls [method record] for every pin it
 ## plays and [method tick] as the music moves.
 
@@ -76,6 +80,8 @@ var _sixteenths := 16
 class Star:
 	var note: int
 	var strength: float
+	## Which sixteenth of its bar it played on.
+	var step: int
 	## Where its pin was, in this node's space, when it played.
 	var at: Vector2
 	var color: Color
@@ -90,6 +96,8 @@ class Phrase:
 	## How far it has risen and drifted since its bar ended.
 	var drift := Vector2.ZERO
 	var printed := false
+	## Held by a finger: it stops drifting and is not printed until let go.
+	var held := false
 	## 1 until it is printed, then down to 0, when it goes.
 	var fade := 1.0
 
@@ -131,7 +139,7 @@ func _process(delta: float) -> void:
 			if phrase.fade <= 0.0:
 				_phrases.erase(phrase)
 				continue
-		if age_of(phrase) > 0.0:
+		if age_of(phrase) > 0.0 and not phrase.held:
 			phrase.drift.y -= RISE_PER_BAR / seconds_per_bar * delta
 			if fluid != null:
 				phrase.drift += (
@@ -153,6 +161,7 @@ func record(
 	var star := Star.new()
 	star.note = note
 	star.strength = strength
+	star.step = sixteenth - bar * _sixteenths
 	star.at = to_local(at_global)
 	star.color = PinField.note_color(note, 1.0).lightened(0.25)
 	phrase.stars.append(star)
@@ -179,7 +188,7 @@ func tick(now_bars: float, sixteenths_per_bar: int) -> void:
 		if now - echo.due <= 1:
 			_sound(echo)
 	for phrase in _phrases:
-		if not phrase.printed and age_of(phrase) >= REPEATS * delay_bars:
+		if not phrase.printed and not phrase.held and age_of(phrase) >= REPEATS * delay_bars:
 			print_phrase(phrase)
 
 
@@ -249,6 +258,39 @@ func print_phrase(phrase: Phrase) -> void:
 		fluid.add_dye(picture["dye"], picture["cell"])
 
 
+## The constellation in the air under [param at_global], one that has lifted
+## off its bar and is not yet in the water; null when there is none. The
+## newest wins where two overlap.
+func phrase_at(at_global: Vector2) -> Phrase:
+	var at := to_local(at_global)
+	for i in range(_phrases.size() - 1, -1, -1):
+		var phrase := _phrases[i]
+		if phrase.printed or phrase.stars.is_empty() or age_of(phrase) < 0.0:
+			continue
+		if _covers(phrase, at):
+			return phrase
+	return null
+
+
+## Take [param phrase] out of the air: it is drawn here no more and never
+## printed. Its echoes still waiting sound as they would. Returns it as a
+## [KeptConstellation] whose points are global (canvas) positions.
+func take(phrase: Phrase) -> KeptConstellation:
+	_phrases.erase(phrase)
+	var points: Array[Vector2] = []
+	var notes: Array[int] = []
+	var strengths: Array[float] = []
+	var steps: Array[int] = []
+	var colors: Array[Color] = []
+	for star in phrase.stars:
+		points.append(to_global(star.at + phrase.drift))
+		notes.append(star.note)
+		strengths.append(star.strength)
+		steps.append(star.step)
+		colors.append(star.color)
+	return KeptConstellation.from_points(points, notes, strengths, steps, colors)
+
+
 func phrase_count() -> int:
 	return _phrases.size()
 
@@ -270,6 +312,19 @@ func _phrase_for(bar: int) -> Phrase:
 	phrase.bar = bar
 	_phrases.append(phrase)
 	return phrase
+
+
+func _covers(phrase: Phrase, at: Vector2) -> bool:
+	for i in phrase.stars.size():
+		var point := phrase.stars[i].at + phrase.drift
+		if point.distance_to(at) <= KeptConstellation.STAR_REACH:
+			return true
+		if i > 0:
+			var from := phrase.stars[i - 1].at + phrase.drift
+			var nearest := Geometry2D.get_closest_point_to_segment(at, from, point)
+			if nearest.distance_to(at) <= KeptConstellation.LINE_REACH:
+				return true
+	return false
 
 
 func _sound(echo: Echo) -> void:
@@ -295,6 +350,8 @@ func _alpha(phrase: Phrase) -> float:
 	var age := age_of(phrase)
 	var loops := float(REPEATS * delay_bars)
 	var shown := 0.45 if age < 0.0 else lerpf(0.85, 0.45, clampf(age / loops, 0.0, 1.0))
+	if phrase.held:
+		shown = 1.0
 	return shown * clampf(phrase.fade, 0.0, 1.0)
 
 
