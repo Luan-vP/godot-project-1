@@ -49,25 +49,45 @@ func _process(_delta: float) -> void:
 	queue_redraw()
 
 
-func _unhandled_input(event: InputEvent) -> void:
+## A hold already under way is followed here, before the GUI: a finger that
+## slides on to the corner menu and lets go there still lets go of the
+## constellation, though the menu takes the release.
+func _input(event: InputEvent) -> void:
+	if _phrase == null:
+		return
 	var touch := event as InputEventScreenTouch
 	if touch != null:
-		if touch.pressed:
-			if press(touch.index, touch.position):
-				get_viewport().set_input_as_handled()
-		elif touch.index == hold.index:
+		if not touch.pressed:
 			hold.end(touch.index)
-			get_viewport().set_input_as_handled()
 		return
 	var drag := event as InputEventScreenDrag
 	if drag != null:
 		hold.moved(drag.index, drag.position)
 		return
+	var motion := event as InputEventMouseMotion
+	if motion != null and motion.device != InputEvent.DEVICE_ID_EMULATION:
+		hold.moved(MOUSE_INDEX, motion.position)
+		return
 	var click := event as InputEventMouseButton
-	if click == null or click.button_index != MOUSE_BUTTON_LEFT:
-		var motion := event as InputEventMouseMotion
-		if motion != null and motion.device != InputEvent.DEVICE_ID_EMULATION:
-			hold.moved(MOUSE_INDEX, motion.position)
+	if (
+		click != null
+		and click.button_index == MOUSE_BUTTON_LEFT
+		and click.device != InputEvent.DEVICE_ID_EMULATION
+		and not click.pressed
+	):
+		hold.end(MOUSE_INDEX)
+
+
+## A new press is taken only once nothing else has, so the menu's buttons
+## keep their own.
+func _unhandled_input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	if touch != null:
+		if touch.pressed and press(touch.index, touch.position):
+			get_viewport().set_input_as_handled()
+		return
+	var click := event as InputEventMouseButton
+	if click == null or click.button_index != MOUSE_BUTTON_LEFT or not click.pressed:
 		return
 	if click.device == InputEvent.DEVICE_ID_EMULATION:
 		# The mouse Godot makes up from a touch already read: kept from the
@@ -75,11 +95,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		if _phrase != null:
 			get_viewport().set_input_as_handled()
 		return
-	if click.pressed:
-		if press(MOUSE_INDEX, click.position):
-			get_viewport().set_input_as_handled()
-	elif hold.index == MOUSE_INDEX:
-		hold.end(MOUSE_INDEX)
+	if press(MOUSE_INDEX, click.position):
 		get_viewport().set_input_as_handled()
 
 

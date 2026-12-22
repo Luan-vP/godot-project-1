@@ -237,7 +237,6 @@ func _physics_process(delta: float) -> void:
 
 func _unhandled_input(event: InputEvent) -> void:
 	_watch_tap(event)
-	_watch_drag(event)
 	var step := _key_shift.step_for(event)
 	if step != 0:
 		_band.set_key_offset(_band.get_key_offset() + step)
@@ -262,6 +261,8 @@ func _watch_tap(event: InputEvent) -> void:
 		if _tap_eye == null and not _menu_covers(at):
 			_kept.press(at)
 		return
+	# Normally [KeptConstellations] has already seen this release, before
+	# the GUI; this is for one delivered here alone.
 	if _kept.pressed() != null:
 		_kept.release(at)
 		return
@@ -274,20 +275,6 @@ func _watch_tap(event: InputEvent) -> void:
 	if Time.get_ticks_msec() - _tap_msec > TAP_SECONDS * 1000.0:
 		return
 	toggle_mute(eye)
-
-
-## The first finger, or the mouse, moving: a hold on a constellation is off if
-## it wanders.
-func _watch_drag(event: InputEvent) -> void:
-	if _kept == null or _kept.pressed() == null:
-		return
-	var drag := event as InputEventScreenDrag
-	if drag != null and drag.index == 0:
-		_kept.moved(drag.position)
-		return
-	var motion := event as InputEventMouseMotion
-	if motion != null and motion.device != InputEvent.DEVICE_ID_EMULATION:
-		_kept.moved(motion.position)
 
 
 func _menu_covers(at: Vector2) -> bool:

@@ -197,6 +197,26 @@ func constellation_at(at: Vector2) -> KeptConstellation:
 	return null
 
 
+## A press under way is followed here, before the GUI: one that slides on to
+## the corner menu and lets go there still lets go of the constellation,
+## rather than holding on until it is stamped. The eye tank starts presses
+## ([method press]), from its unhandled input, so the menu keeps its own.
+func _input(event: InputEvent) -> void:
+	if _pressed == null:
+		return
+	var drag := event as InputEventScreenDrag
+	if drag != null and drag.index == 0:
+		moved(drag.position)
+		return
+	var motion := event as InputEventMouseMotion
+	if motion != null and motion.device != InputEvent.DEVICE_ID_EMULATION:
+		moved(motion.position)
+		return
+	var press_event := FluidCarousel.press_of(event)
+	if not press_event.is_empty() and not press_event["pressed"]:
+		release(press_event["position"])
+
+
 ## A press at [param at] (canvas units): on a constellation, a tap or a hold
 ## may follow, and it returns true.
 func press(at: Vector2) -> bool:

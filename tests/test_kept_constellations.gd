@@ -217,3 +217,42 @@ func _click(level: Node2D, at: Vector2, pressed: bool) -> void:
 	click.pressed = pressed
 	click.position = at
 	level.call("_unhandled_input", click)
+
+
+func test_a_release_the_menu_takes_still_lets_go_in_the_spout() -> void:
+	var level := _spout_with_constellation()
+	var echo := (level.emitter as BubbleEmitter).echo
+	var grab := (level.emitter as BubbleEmitter).grab
+	var phrase: PinEcho.Phrase = echo.phrases()[0]
+	var at := echo.to_global(phrase.stars[0].at + phrase.drift)
+	grab.press(ConstellationGrab.MOUSE_INDEX, at)
+	# Seen before the GUI, which would take it over the menu.
+	grab._input(_mouse(at, false))
+	grab._process(0.016)
+	assert_null(grab.held(), "Let go")
+	assert_false(phrase.held)
+	assert_eq(echo.phrase_count(), 1, "Not taken")
+
+
+func test_a_release_the_menu_takes_still_lets_go_in_the_eye_tank() -> void:
+	var level := _eyes()
+	var keeper: KeptConstellations = level.call("kept_constellations")
+	var shared := SharedLayers.find(level)
+	var kept := _kept([Vector2(300, 300)] as Array[Vector2], [0] as Array[int])
+	kept.arrival = 1.0
+	shared.keep(kept)
+	assert_true(keeper.press(Vector2(300, 300)))
+	keeper._input(_mouse(Vector2(300, 300) + Vector2(60.0, 0.0), false))
+	assert_null(keeper.pressed(), "Let go")
+	keeper.hold.end(0)
+	keeper.hold.begin(0, Vector2(300, 300), ConstellationGrab.now() - 10.0)
+	keeper._process(0.016)
+	assert_eq(shared.kept, [kept] as Array[KeptConstellation], "Never stamped")
+
+
+func _mouse(at: Vector2, pressed: bool) -> InputEventMouseButton:
+	var click := InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	click.pressed = pressed
+	click.position = at
+	return click
