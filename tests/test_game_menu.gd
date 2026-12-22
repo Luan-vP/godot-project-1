@@ -13,7 +13,8 @@ const BOIDS_SCRIPT := "res://features/levels/boids/boids_level.gd"
 const LEVEL_HINTS := {
 	"res://features/levels/secret_eyes/eye_band_demo.gd":
 	"Keep eyes off the edges to hear them play. Tap one to mute it.",
-	"res://features/levels/spout/spout_level.gd": "Shoot bubbles at the ducks to solo.",
+	"res://features/levels/spout/spout_level.gd":
+	"Shoot bubbles at the ducks to solo. Hold a rising constellation to send it to the eyes.",
 	"res://features/levels/boids/boids_level.gd": "Play a rhythm to strengthen that group.",
 }
 
@@ -125,7 +126,7 @@ func test_the_panel_shows_the_hint_of_the_level_playing() -> void:
 	_menu().level = level
 	_menu().open()
 	assert_true(_hint_label().visible)
-	assert_eq(_hint_label().text, "Shoot bubbles at the ducks to solo.")
+	assert_eq(_hint_label().text, LEVEL_HINTS[SPOUT_SCRIPT])
 	_menu().level = Node.new()
 	autofree(_menu().level)
 	assert_false(_hint_label().visible, "A level with no hint shows none")

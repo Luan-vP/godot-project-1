@@ -28,6 +28,9 @@ extends Node2D
 ## The menu ([GameMenu]) lives here too, so it is in the top-right corner in
 ## every level and stays put through a slide. So
 ## does the shake that moves the band on to its next song ([SongShake]).
+##
+## So do the constellations taken out of the spout level ([member kept]):
+## they outlive the level they were taken in and float in the eye tank.
 
 const SEED_BLOBS := 5
 ## Pigment density dropped in at the start, as a one-shot rather than a rate.
@@ -35,6 +38,9 @@ const SEED_DENSITY := 1.6
 const SEED_RADIUS := 150.0
 ## The dyes, from [ArtPalette].
 const SEED_PALETTE: Array[Color] = ArtPalette.DYES
+## The most constellations kept at once; taking one more stamps the oldest
+## into the water.
+const MAX_KEPT := 8
 
 var fluid: FluidSimulation
 var band: Band
@@ -47,6 +53,9 @@ var key_print: KeyPrint
 var game_menu: GameMenu
 ## A shake of the device moves on to the next song.
 var song_shake: SongShake
+## Constellations held out of the spout level ([ConstellationGrab]), oldest
+## first, for the eye tank to float and play ([KeptConstellations]).
+var kept: Array[KeptConstellation] = []
 
 
 func _ready() -> void:
@@ -128,6 +137,20 @@ func _seed() -> void:
 		fluid.add_paint(
 			where, SEED_PALETTE[i % SEED_PALETTE.size()], SEED_DENSITY, SEED_RADIUS, 1.0
 		)
+
+
+## Keep [param constellation] for the eye tank. With [constant MAX_KEPT]
+## already kept, the oldest is stamped into the water to make room.
+func keep(constellation: KeptConstellation) -> void:
+	kept.append(constellation)
+	while kept.size() > MAX_KEPT:
+		var oldest: KeptConstellation = kept.pop_front()
+		oldest.stamp(fluid)
+
+
+## Let [param constellation] go: it is kept no longer.
+func let_go(constellation: KeptConstellation) -> void:
+	kept.erase(constellation)
 
 
 ## Level out the tank's current. Each level leans it its own way (the spout's

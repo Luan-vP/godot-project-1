@@ -68,7 +68,10 @@ var _printed_scale := ""
 
 ## What the corner menu ([GameMenu]) tells a player to do here.
 func hint() -> String:
-	return "Shoot bubbles at the ducks to solo."
+	return (
+		"Shoot bubbles at the ducks to solo. "
+		+ "Hold a rising constellation to send it to the eyes."
+	)
 
 
 ## The mix rows the corner menu ([GameMenu]) shows here, over the band's.
