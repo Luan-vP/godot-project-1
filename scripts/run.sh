@@ -2,6 +2,9 @@
 # Run a level or demo straight from the command line.
 #
 #   scripts/run.sh                 list what can be run
+#   scripts/run.sh play            the game, fullscreen
+#   scripts/run.sh play -- --resolution 844x390
+#                                  in a phone-sized landscape window instead
 #   scripts/run.sh carousel        run the fluid carousel
 #   scripts/run.sh eyes --fresh    clear compiled shaders first, then run
 #   scripts/run.sh synth -- --resolution 1280x720
@@ -25,6 +28,8 @@ Usage: scripts/run.sh <name> [--fresh] [-- <godot args>]
 
   play       The game as every player sees it (run/main_scene): the splash,
              then the fluid carousel. Backspace goes to the demo menu.
+             Fullscreen, unless the Godot args set a window size or mode
+             (--resolution, --windowed, --maximized).
   splash     Just the splash: the logo printed in the tank and swirled away.
   menu       Click into any of the demos below; Backspace comes back.
   band       The eye tank as a band: each eye plays one part of a song
@@ -141,6 +146,16 @@ shaders_are_stale() {
 	return 1
 }
 
+# True when a script is newer than Godot's global class cache. The cache is
+# only rebuilt by an import, so a class_name added since the last one (pulled
+# from main, say) is unknown at run time and every script using it fails to
+# parse.
+class_cache_is_stale() {
+	local cache="$ROOT/.godot/global_script_class_cache.cfg"
+	[ ! -f "$cache" ] && return 0
+	[ -n "$(find "$ROOT" -path "$ROOT/.godot" -prune -o -name '*.gd' -newer "$cache" -print -quit)" ]
+}
+
 clear_compiled_shaders() {
 	rm -f "$IMPORTED"/*.glsl-*
 }
@@ -149,6 +164,9 @@ import_project() {
 	echo "Importing the project (compiling compute shaders needs a window, not --headless)..."
 	# Import exits non-zero on harmless warnings, so judge it by what it produced.
 	"$GODOT_BIN" --path "$ROOT" --import >/dev/null 2>&1 || true
+	# Godot leaves the class cache alone when nothing in it changed; mark it
+	# fresh so an edit that adds no class doesn't reimport on every run.
+	touch "$ROOT/.godot/global_script_class_cache.cfg"
 	local compiled expected
 	compiled="$(count_compiled_shaders)"
 	expected="$(count_shader_sources)"
@@ -210,9 +228,20 @@ elif [ -d "$IMPORTED" ] && shaders_are_stale; then
 	clear_compiled_shaders
 fi
 
-if [ ! -f "$ROOT/.godot/global_script_class_cache.cfg" ] \
+if class_cache_is_stale \
 	|| [ "$(count_compiled_shaders)" -lt "$(count_shader_sources)" ]; then
 	import_project
+fi
+
+# play opens fullscreen, as players see it, unless asked for a window.
+if [ "$name" = "play" ]; then
+	windowed=0
+	for arg in ${godot_args[@]+"${godot_args[@]}"}; do
+		case "$arg" in
+			--resolution | --windowed | -w | --maximized | -m | --fullscreen | -f) windowed=1 ;;
+		esac
+	done
+	[ "$windowed" -eq 0 ] && godot_args=(--fullscreen ${godot_args[@]+"${godot_args[@]}"})
 fi
 
 echo "Running $name ($scene) with $GODOT_BIN"

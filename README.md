@@ -74,7 +74,7 @@ change a colour, font or size in `UiTokens` and every menu follows. See
 
 ```sh
 scripts/run.sh             # list the levels and demos, with their controls
-scripts/run.sh play        # the game as every player sees it: splash, then carousel
+scripts/run.sh play        # the game as every player sees it, fullscreen: splash, then carousel
 scripts/run.sh menu        # straight to the demo menu
 scripts/run.sh carousel    # the levels in turn over one tank and one band
 scripts/run.sh band        # the eye tank as a band: eyes off the walls play parts
@@ -97,7 +97,9 @@ recompiles the fluid's compute shaders whenever their sources are newer than
 the compiled copies — Godot misses edits to the shared
 `fluid_params.glslinc` on its own, and the fluid then silently stops moving.
 `--fresh` forces that recompile; anything after `--` goes to Godot, e.g.
-`scripts/run.sh band -- --resolution 1280x720`.
+`scripts/run.sh band -- --resolution 1280x720`. `play` opens fullscreen unless those args set
+a window size or mode; `scripts/run.sh play -- --resolution 844x390` plays it
+in a phone-sized landscape window.
 
 ## Building on the Steam Deck
 
