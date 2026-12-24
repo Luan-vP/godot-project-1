@@ -18,6 +18,10 @@ sets its volume (`delay`, in dB) and how much softer the second repeat is
 the water. The spout's jet and the bubbles stir and paint the tank, but the
 water never moves a bubble. See [The bubbles](#the-bubbles).
 
+Every few bars a **power-up** drifts across between the spout and the ducks:
+shoot it for a few bars of extra bubbles or livelier ducks. See
+[Power-ups](#power-ups).
+
 It fires in **steps of the bar** (see [Pouring in bar subdivisions](#pouring-in-bar-subdivisions)):
 8, 12, 16 or 20 bubbles a bar, each on the bar's grid, set by RT or by which
 ring round the spout you touch.
@@ -75,6 +79,8 @@ already means "back to the menu".
 | `bubbles/bubble_emitter.gd` | `BubbleEmitter` — fires the bubbles, sticks them, plays and pops them on the sixteenth, and stirs the tank. |
 | `bubbles/bubble.gd` | `SpoutBubble` — one bubble: a rigid body drawn in vectors that snaps round a duck, pops, and pushes and paints the water. |
 | `bubbles/pin_echo.gd` | `PinEcho` — the delay: every note again a bar later, twice, drawn as a rising constellation that ends up in the water. |
+| `powerups/spout_powerups.gd` | `SpoutPowerups` — sends the power-ups across, and counts down the effects that are on. |
+| `powerups/spout_powerup.gd` | `SpoutPowerup` — one power-up: a big bubble with an icon in it, drifting until a bubble bursts it. |
 | `bubbles/constellation_grab.gd` | `ConstellationGrab` — hold a constellation in the air to send it to the eye tank. |
 | `debug_spout_emitter.gd` | `DebugSpoutEmitter` — the shell's stand-in: Space plucks. |
 
@@ -243,6 +249,35 @@ from outside, one way only:
 **None of it comes back.** A bubble reads the current only to know its slip;
 its path is the physics engine's alone, so the water never bends it.
 
+## Power-ups
+
+[`SpoutPowerups`](powerups/spout_powerups.gd) sends a big bubble with an icon
+in it ([`SpoutPowerup`](powerups/spout_powerup.gd)) floating from one side of
+the screen to the other, over the ducks and under the spout. Hit it with a
+bubble and it bursts, plays a flourish in the key, a note a sixteenth, and
+its effect is on for six bars. The bubble that hit it flies on. Missed, it
+drifts out the far side.
+
+| | Power-up | While it is on |
+| --- | --- | --- |
+| <img src="powerups/icons/double.svg" width="40"> | Double bubbles | Every shot is two bubbles, side by side. |
+| <img src="powerups/icons/triple.svg" width="40"> | Triple bubbles | Every shot is a fan of three. |
+| <img src="powerups/icons/ripple.svg" width="40"> | Ripple | A duck that plays spreads to its two nearest free neighbours, which play a sixteenth later, a little softer, and go no further. |
+| <img src="powerups/icons/quick.svg" width="40"> | Quick ducks | Popped ducks come back every beat instead of every bar. |
+| <img src="powerups/icons/magnet.svg" width="40"> | Duck magnet | Bubbles bend towards the nearest free duck, keeping their speed. |
+
+The first comes two bars in, and the next three to five bars after the last
+was shot or missed, one at a time. All five come round, shuffled, before any
+comes again. Different effects run together; the same one again starts its
+six bars over; triple beats double. While any is on, ducks that play together
+each play softer (by the square root of how many), so a crowd of them does not
+bury the band. The effects that are on show left of the
+spout, each in a ring that runs down and blinks through its last bar.
+
+To add one: a `Kind`, its icon (an SVG, 128 px) and its title in
+`SpoutPowerup`, and what it does in `BubbleEmitter`, behind
+`powerups.is_active(...)`.
+
 ## Pouring in bar subdivisions
 
 In [`SpoutEmitter`](spout_emitter.gd), with the pure rules in
@@ -293,3 +328,7 @@ pins' 0.6 and the cushions' 0.45 (Godot adds them, capped at 1); linear damp
 0.08; full strength at 1300 px/s closing, never under 0.25; at most 60
 bubbles, 14 s each; snap 0.12 s, pop 0.22 s; haptic pulse 0.35-0.8
 strength, 25 ms. Echoes at 0.85 and 0.6.
+
+The power-ups: 32 px, 13 s to cross, 36-47% down the screen, bobbing 16 px;
+six bars each. A shot's bubbles leave 18 px and 7° apart; ripple reaches
+130 px at 70% strength; the magnet reaches 130 px and turns 9 rad/s.
